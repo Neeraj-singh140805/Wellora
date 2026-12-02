@@ -1,0 +1,77 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: wellora_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: wellora
+      POSTGRES_PASSWORD: wellora_dev_password
+      POSTGRES_DB: wellora_v2
+    ports:
+      - "5432:5432"
+    volumes:
+      - wellora_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U wellora -d wellora_v2"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: wellora_redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - wellora_redisdata:/data
+
+  ai:
+    build:
+      context: ..
+      dockerfile: infrastructure/Dockerfile.ai
+    container_name: wellora_ai
+    environment:
+      AI_PORT: "8000"
+      LLM_PROVIDER: ${LLM_PROVIDER:-openai}
+      LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+    ports:
+      - "8000:8000"
+
+  api:
+    build:
+      context: ..
+      dockerfile: infrastructure/Dockerfile.api
+    container_name: wellora_api
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ai:
+        condition: service_started
+    environment:
+      NODE_ENV: production
+      PORT: "5002"
+      DATABASE_URL: postgresql://wellora:wellora_dev_password@postgres:5432/wellora_v2?schema=public
+      FRONTEND_ORIGIN: http://localhost:3000
+      JWT_SECRET: ${JWT_SECRET:-replace-with-secure-secret-in-production}
+      AI_SERVICE_URL: http://ai:8000
+      REDIS_URL: redis://redis:6379
+    ports:
+      - "5002:5002"
+
+  web:
+    build:
+      context: ..
+      dockerfile: infrastructure/Dockerfile.web
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:5002
+    container_name: wellora_web
+    depends_on:
+      - api
+    ports:
+      - "3000:3000"
+
+volumes:
+  wellora_pgdata:
+  wellora_redisdata:

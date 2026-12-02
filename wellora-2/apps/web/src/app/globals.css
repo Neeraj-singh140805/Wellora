@@ -1,0 +1,36 @@
+@import "tailwindcss";
+
+@theme {
+  --color-bg-main: #080B08;
+  --color-bg-secondary: #101510;
+  --color-bg-card: #151B15;
+  --color-accent: #A5FF43;
+  --color-accent-soft: #C1FF76;
+  --color-text-primary: #F5F7F2;
+  --color-text-secondary: #9CA69A;
+  --color-border-subtle: #273027;
+  --color-error: #FF5C5C;
+  --color-success: #A5FF43;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body {
+  background-color: #080B08;
+  color: #F5F7F2;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.tabular-metrics {
+  font-variant-numeric: tabular-nums;
+}
+
+::selection {
+  background-color: rgba(165, 255, 67, 0.25);
+  color: #F5F7F2;
+}

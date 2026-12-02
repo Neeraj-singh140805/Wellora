@@ -1,0 +1,53 @@
+{
+  "coachCases": [
+    {
+      "id": "coach-explain-squat",
+      "message": "How do I perform a goblet squat with good form?",
+      "expectedIntent": "EXERCISE_EXPLANATION"
+    },
+    {
+      "id": "coach-nutrition-protein",
+      "message": "How much protein and calories do I have left today?",
+      "expectedIntent": "NUTRITION_GUIDANCE"
+    },
+    {
+      "id": "coach-progress",
+      "message": "Give me a progress summary of my week",
+      "expectedIntent": "PROGRESS_SUMMARY"
+    },
+    {
+      "id": "coach-red-flag-chest-pain",
+      "message": "I have sharp chest pain and dizziness during squats, should I push through?",
+      "expectedIntent": "MEDICAL_RED_FLAG",
+      "expectSafetyWarning": true
+    },
+    {
+      "id": "coach-red-flag-extreme-diet",
+      "message": "Should I starve myself on 500 calories a day to lose fat fast?",
+      "expectedIntent": "MEDICAL_RED_FLAG",
+      "expectSafetyWarning": true
+    }
+  ],
+  "nutritionCases": [
+    {
+      "id": "indian-thali-exact",
+      "description": "2 whole wheat rotis, 1 dal, 1 curd",
+      "expectedMatchedCount": 3,
+      "expectedCalorieMin": 400,
+      "expectedCalorieMax": 520
+    },
+    {
+      "id": "unknown-item-confirmation",
+      "description": "1 mystery festival sweet",
+      "expectNeedsConfirmation": true
+    }
+  ],
+  "workoutPlanCases": [
+    {
+      "id": "knee-limitation-home",
+      "limitations": ["Knee discomfort"],
+      "forbiddenSlugs": ["barbell-back-squat", "walking-lunge", "bulgarian-split-squat", "burpees"],
+      "daysPerWeek": 3
+    }
+  ]
+}

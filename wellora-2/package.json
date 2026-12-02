@@ -1,0 +1,25 @@
+{
+  "name": "wellora-2",
+  "version": "2.0.0",
+  "private": true,
+  "description": "WELLORA 2.0 — AI-First Fitness & Performance Ecosystem",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "dev:api": "npm --workspace=@wellora/api run dev",
+    "dev:web": "npm --workspace=@wellora/web run dev",
+    "dev:ai": "cd services/ai && .venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload",
+    "build": "npm --workspace=@wellora/shared run build && npm --workspace=@wellora/api run build && npm --workspace=@wellora/web run build",
+    "test": "npm --workspace=@wellora/shared run test && npm --workspace=@wellora/api run test",
+    "test:ai": "cd services/ai && .venv/bin/python -m pytest -v",
+    "test:e2e": "playwright test",
+    "db:generate": "npm --workspace=@wellora/api run db:generate",
+    "db:migrate": "npm --workspace=@wellora/api run db:migrate",
+    "db:seed": "npm --workspace=@wellora/api run db:seed"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.2"
+  }
+}

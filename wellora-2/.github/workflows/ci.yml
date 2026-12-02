@@ -1,0 +1,56 @@
+name: Wellora 2.0 CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: wellora
+          POSTGRES_PASSWORD: wellora_ci_password
+          POSTGRES_DB: wellora_v2
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: Install & test Python AI service
+        working-directory: wellora-2/services/ai
+        run: |
+          pip install -r requirements.txt
+          pytest -v
+
+      - name: Install Node workspaces & build
+        working-directory: wellora-2
+        run: |
+          npm ci
+          npm run build
+
+      - name: Migrate, seed & run Vitest suite
+        working-directory: wellora-2
+        env:
+          DATABASE_URL: postgresql://wellora:wellora_ci_password@127.0.0.1:5432/wellora_v2?schema=public
+          JWT_SECRET: ci-test-jwt-secret-key-at-least-32-chars
+        run: |
+          npm --workspace=@wellora/api exec prisma migrate deploy
+          npm run db:seed
+          npm run test

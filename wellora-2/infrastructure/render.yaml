@@ -1,0 +1,48 @@
+services:
+  - type: web
+    name: wellora-2-api
+    runtime: node
+    plan: starter
+    rootDir: wellora-2
+    buildCommand: npm ci && npm run build --workspace=@wellora/shared && npm --workspace=@wellora/api exec prisma generate && npm run build --workspace=@wellora/api
+    startCommand: npm --workspace=@wellora/api exec prisma migrate deploy && node apps/api/dist/server.js
+    healthCheckPath: /api/v1/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: 5002
+      - key: DATABASE_URL
+        fromDatabase:
+          name: wellora-2-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: FRONTEND_ORIGIN
+        sync: false
+      - key: AI_SERVICE_URL
+        fromService:
+          type: pserv
+          name: wellora-2-ai
+          property: hostport
+
+  - type: pserv
+    name: wellora-2-ai
+    runtime: python
+    plan: starter
+    rootDir: wellora-2/services/ai
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port 8000
+    envVars:
+      - key: LLM_PROVIDER
+        value: openai
+      - key: LLM_MODEL
+        value: gpt-4o-mini
+      - key: LLM_API_KEY
+        sync: false
+
+databases:
+  - name: wellora-2-db
+    plan: starter

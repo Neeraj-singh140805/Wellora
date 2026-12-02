@@ -1,0 +1,530 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================================
+// Enums
+// ============================================================================
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum ExperienceLevel {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+enum WorkoutLocation {
+  HOME
+  GYM
+  OUTDOOR
+  HYBRID
+}
+
+enum BiologicalSex {
+  MALE
+  FEMALE
+  OTHER
+  PREFER_NOT_TO_SAY
+}
+
+enum PlanSource {
+  MANUAL
+  AI_GENERATED
+}
+
+enum SessionStatus {
+  IN_PROGRESS
+  COMPLETED
+  ABANDONED
+}
+
+enum MealType {
+  BREAKFAST
+  LUNCH
+  DINNER
+  SNACK
+}
+
+enum RecoveryEnergyLevel {
+  LOW
+  MODERATE
+  HIGH
+  PEAK
+}
+
+enum ChatRole {
+  USER
+  ASSISTANT
+  SYSTEM
+}
+
+enum PoseExerciseType {
+  SQUAT
+  PUSHUP
+  LUNGE
+}
+
+enum ChallengeStatus {
+  ACTIVE
+  UPCOMING
+  COMPLETED
+}
+
+// ============================================================================
+// Core Identity & Fitness Profile
+// ============================================================================
+
+model User {
+  id                  String   @id @default(uuid()) @db.Uuid
+  email               String   @unique
+  passwordHash        String
+  name                String
+  avatarUrl           String?
+  role                Role     @default(USER)
+  onboardingCompleted Boolean  @default(false)
+  isActive            Boolean  @default(true)
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  fitnessProfile    FitnessProfile?
+  workoutPlans      WorkoutPlan[]
+  workoutSessions   WorkoutSession[]
+  nutritionLogs     NutritionLog[]
+  waterLogs         WaterLog[]
+  recoveryLogs      RecoveryLog[]
+  chatSessions      ChatSession[]
+  aiRecommendations AIRecommendation[]
+  poseSessions      PoseSession[]
+  userChallenges    UserChallenge[]
+  userAchievements  UserAchievement[]
+  notifications     Notification[]
+  adminAuditLogs    AdminAuditLog[]    @relation("AdminActor")
+
+  @@index([role])
+  @@index([createdAt])
+}
+
+model FitnessProfile {
+  id                      String           @id @default(uuid()) @db.Uuid
+  userId                  String           @unique @db.Uuid
+  fitnessGoals            String[]
+  experienceLevel         ExperienceLevel
+  workoutFrequencyPerWeek Int
+  workoutDurationMinutes  Int
+  availableEquipment      String[]
+  workoutLocation         WorkoutLocation
+  dietaryPreferences      String[]
+  age                     Int?
+  sex                     BiologicalSex?
+  heightCm                Float?
+  weightKg                Float?
+  targetWeightKg          Float?
+  exerciseLimitations     String[]         @default([])
+  limitationNotes         String?
+  dailyCalorieTarget      Int              @default(2100)
+  dailyProteinTargetG     Int              @default(140)
+  dailyCarbsTargetG       Int              @default(220)
+  dailyFatTargetG         Int              @default(70)
+  dailyWaterTargetMl      Int              @default(2500)
+  createdAt               DateTime         @default(now())
+  updatedAt               DateTime         @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ============================================================================
+// Exercise Catalog & Smart Workout Management
+// ============================================================================
+
+model Exercise {
+  id               String   @id @default(uuid()) @db.Uuid
+  slug             String   @unique
+  name             String
+  category         String
+  primaryMuscle    String
+  secondaryMuscles String[] @default([])
+  equipment        String
+  difficulty       ExperienceLevel @default(BEGINNER)
+  instructions     String[] @default([])
+  cues             String[] @default([])
+  videoUrl         String?
+  thumbnailUrl     String?
+  isActive         Boolean  @default(true)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  plannedExercises PlannedExercise[]
+  setLogs          SetLog[]
+
+  @@index([category])
+  @@index([primaryMuscle])
+  @@index([equipment])
+}
+
+model WorkoutPlan {
+  id          String     @id @default(uuid()) @db.Uuid
+  userId      String     @db.Uuid
+  title       String
+  description String?
+  source      PlanSource @default(MANUAL)
+  isActive    Boolean    @default(true)
+  daysPerWeek Int        @default(3)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  user     User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  days     WorkoutDay[]
+  sessions WorkoutSession[]
+
+  @@index([userId, isActive])
+}
+
+model WorkoutDay {
+  id               String   @id @default(uuid()) @db.Uuid
+  workoutPlanId    String   @db.Uuid
+  dayNumber        Int
+  title            String
+  focusArea        String?
+  estimatedMinutes Int      @default(45)
+  isRestDay        Boolean  @default(false)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  workoutPlan      WorkoutPlan       @relation(fields: [workoutPlanId], references: [id], onDelete: Cascade)
+  plannedExercises PlannedExercise[]
+  sessions         WorkoutSession[]
+
+  @@unique([workoutPlanId, dayNumber])
+}
+
+model PlannedExercise {
+  id           String   @id @default(uuid()) @db.Uuid
+  workoutDayId String   @db.Uuid
+  exerciseId   String   @db.Uuid
+  orderIndex   Int
+  targetSets   Int      @default(3)
+  targetReps   String   @default("8-12")
+  targetWeight Float?
+  restSeconds  Int      @default(60)
+  notes        String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  workoutDay WorkoutDay @relation(fields: [workoutDayId], references: [id], onDelete: Cascade)
+  exercise   Exercise   @relation(fields: [exerciseId], references: [id], onDelete: Restrict)
+
+  @@unique([workoutDayId, orderIndex])
+  @@index([exerciseId])
+}
+
+model WorkoutSession {
+  id              String        @id @default(uuid()) @db.Uuid
+  userId          String        @db.Uuid
+  workoutPlanId   String?       @db.Uuid
+  workoutDayId    String?       @db.Uuid
+  title           String
+  status          SessionStatus @default(IN_PROGRESS)
+  startedAt       DateTime      @default(now())
+  completedAt     DateTime?
+  durationMinutes Int?
+  caloriesBurned  Int?
+  notes           String?
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  workoutPlan WorkoutPlan? @relation(fields: [workoutPlanId], references: [id], onDelete: SetNull)
+  workoutDay  WorkoutDay?  @relation(fields: [workoutDayId], references: [id], onDelete: SetNull)
+  setLogs     SetLog[]
+
+  @@index([userId, startedAt])
+  @@index([userId, status])
+}
+
+model SetLog {
+  id               String   @id @default(uuid()) @db.Uuid
+  workoutSessionId String   @db.Uuid
+  exerciseId       String   @db.Uuid
+  setNumber        Int
+  repsCompleted    Int
+  weightKg         Float?
+  rpe              Float?
+  isPersonalRecord Boolean  @default(false)
+  completedAt      DateTime @default(now())
+
+  workoutSession WorkoutSession @relation(fields: [workoutSessionId], references: [id], onDelete: Cascade)
+  exercise       Exercise       @relation(fields: [exerciseId], references: [id], onDelete: Restrict)
+
+  @@unique([workoutSessionId, exerciseId, setNumber])
+  @@index([exerciseId])
+}
+
+// ============================================================================
+// Nutrition & Hydration Intelligence
+// ============================================================================
+
+model Food {
+  id              String   @id @default(uuid()) @db.Uuid
+  name            String
+  slug            String   @unique
+  cuisine         String   @default("General")
+  category        String
+  servingLabel    String   @default("100g")
+  servingGrams    Float    @default(100)
+  calories        Float
+  proteinG        Float
+  carbsG          Float
+  fatG            Float
+  fiberG          Float?
+  isIndian        Boolean  @default(false)
+  isVerified      Boolean  @default(true)
+  source          String   @default("USDA/IFCT")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  logItems NutritionLogItem[]
+
+  @@index([name])
+  @@index([isIndian])
+  @@index([category])
+}
+
+model NutritionLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  logDate   DateTime @db.Date
+  mealType  MealType
+  notes     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user  User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items NutritionLogItem[]
+
+  @@index([userId, logDate])
+}
+
+model NutritionLogItem {
+  id                    String   @id @default(uuid()) @db.Uuid
+  nutritionLogId        String   @db.Uuid
+  foodId                String?  @db.Uuid
+  quantity              Float    @default(1)
+  portionLabel          String
+  isEstimated           Boolean  @default(false)
+  confirmedByUser       Boolean  @default(true)
+  // Historical nutrition snapshots so catalog updates never mutate past logs
+  foodNameSnapshot      String
+  caloriesSnapshot      Float
+  proteinSnapshotG      Float
+  carbsSnapshotG        Float
+  fatSnapshotG          Float
+  createdAt             DateTime @default(now())
+
+  nutritionLog NutritionLog @relation(fields: [nutritionLogId], references: [id], onDelete: Cascade)
+  food         Food?        @relation(fields: [foodId], references: [id], onDelete: SetNull)
+
+  @@index([nutritionLogId])
+}
+
+model WaterLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  amountMl  Int
+  loggedAt  DateTime @default(now())
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, loggedAt])
+}
+
+// ============================================================================
+// Recovery & Wellness
+// ============================================================================
+
+model RecoveryLog {
+  id            String              @id @default(uuid()) @db.Uuid
+  userId        String              @db.Uuid
+  logDate       DateTime            @db.Date
+  sleepHours    Float?
+  sleepQuality  Int?
+  energyLevel   RecoveryEnergyLevel?
+  sorenessScore Int?
+  stressScore   Int?
+  notes         String?
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, logDate])
+  @@index([userId, logDate])
+}
+
+// ============================================================================
+// AI Coach & Recommendations
+// ============================================================================
+
+model ChatSession {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  title     String   @default("AI Coach Session")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages ChatMessage[]
+
+  @@index([userId, updatedAt])
+}
+
+model ChatMessage {
+  id                String   @id @default(uuid()) @db.Uuid
+  chatSessionId     String   @db.Uuid
+  role              ChatRole
+  content           String
+  intent            String?
+  structuredPayload Json?    @db.JsonB
+  tokensUsed        Int?
+  latencyMs         Int?
+  createdAt         DateTime @default(now())
+
+  chatSession ChatSession @relation(fields: [chatSessionId], references: [id], onDelete: Cascade)
+
+  @@index([chatSessionId, createdAt])
+}
+
+model AIRecommendation {
+  id                String   @id @default(uuid()) @db.Uuid
+  userId            String   @db.Uuid
+  category          String
+  title             String
+  summary           String
+  structuredPayload Json?    @db.JsonB
+  isDismissed       Boolean  @default(false)
+  createdAt         DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isDismissed, createdAt])
+}
+
+// ============================================================================
+// Computer Vision Form Analysis
+// ============================================================================
+
+model PoseSession {
+  id              String           @id @default(uuid()) @db.Uuid
+  userId          String           @db.Uuid
+  exerciseType    PoseExerciseType
+  repsCount       Int              @default(0)
+  goodFormReps    Int              @default(0)
+  durationSeconds Int              @default(0)
+  feedbackSummary String[]         @default([])
+  landmarkSummary Json?            @db.JsonB
+  createdAt       DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
+
+// ============================================================================
+// Gamification & Notifications
+// ============================================================================
+
+model Challenge {
+  id          String          @id @default(uuid()) @db.Uuid
+  slug        String          @unique
+  title       String
+  description String
+  metricType  String
+  targetValue Int
+  startDate   DateTime
+  endDate     DateTime
+  status      ChallengeStatus @default(ACTIVE)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  participants UserChallenge[]
+
+  @@index([status, startDate])
+}
+
+model UserChallenge {
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String    @db.Uuid
+  challengeId  String    @db.Uuid
+  progress     Int       @default(0)
+  completedAt  DateTime?
+  joinedAt     DateTime  @default(now())
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  challenge Challenge @relation(fields: [challengeId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, challengeId])
+  @@index([userId])
+}
+
+model Achievement {
+  id          String   @id @default(uuid()) @db.Uuid
+  code        String   @unique
+  title       String
+  description String
+  badgeIcon   String
+  threshold   Int      @default(1)
+  createdAt   DateTime @default(now())
+
+  userAchievements UserAchievement[]
+}
+
+model UserAchievement {
+  id            String   @id @default(uuid()) @db.Uuid
+  userId        String   @db.Uuid
+  achievementId String   @db.Uuid
+  unlockedAt    DateTime @default(now())
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  achievement Achievement @relation(fields: [achievementId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, achievementId])
+  @@index([userId])
+}
+
+model Notification {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String   @db.Uuid
+  title     String
+  message   String
+  type      String   @default("INFO")
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead, createdAt])
+}
+
+model AdminAuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  actorId    String   @db.Uuid
+  action     String
+  entityType String
+  entityId   String?
+  metadata   Json?    @db.JsonB
+  createdAt  DateTime @default(now())
+
+  actor User @relation("AdminActor", fields: [actorId], references: [id], onDelete: Cascade)
+
+  @@index([actorId, createdAt])
+  @@index([entityType, createdAt])
+}
