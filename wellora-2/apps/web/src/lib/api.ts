@@ -68,14 +68,37 @@ export class ApiClientError extends Error {
 }
 
 async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    ...init,
-    credentials: "include",
-    headers: {
-      "Content-Type": "application/json",
-      ...(init.headers ?? {}),
-    },
-  });
+  const timeoutMs = path.startsWith("/api/v1/ai") ? 30_000 : 12_000;
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}${path}`, {
+      ...init,
+      signal: init.signal ?? controller.signal,
+      credentials: "include",
+      headers: {
+        "Content-Type": "application/json",
+        ...(init.headers ?? {}),
+      },
+    });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === "AbortError") {
+      throw new ApiClientError(
+        504,
+        "REQUEST_TIMEOUT",
+        `Server took too long to respond (${Math.round(timeoutMs / 1000)}s). Ensure the Wellora API server is running at ${API_BASE_URL}.`
+      );
+    }
+    throw new ApiClientError(
+      503,
+      "NETWORK_ERROR",
+      `Cannot reach Wellora API at ${API_BASE_URL}. Make sure the backend server is running.`
+    );
+  } finally {
+    clearTimeout(timeoutId);
+  }
 
   const payload = (await response.json().catch(() => null)) as ApiResponse<T> | null;
 

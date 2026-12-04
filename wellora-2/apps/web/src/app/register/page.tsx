@@ -23,6 +23,7 @@ export default function RegisterPage() {
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
+    router.prefetch("/onboarding");
     if (!authLoading && user) {
       router.replace(user.onboardingCompleted ? "/dashboard" : "/onboarding");
     }

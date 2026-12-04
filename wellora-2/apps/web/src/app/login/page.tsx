@@ -22,6 +22,8 @@ export default function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
+    router.prefetch("/dashboard");
+    router.prefetch("/onboarding");
     if (!authLoading && user) {
       router.replace(user.onboardingCompleted ? "/dashboard" : "/onboarding");
     }
