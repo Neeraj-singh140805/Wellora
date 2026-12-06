@@ -46,8 +46,12 @@ import type {
   WorkoutSessionDTO,
 } from "@wellora/shared";
 
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5002";
+const API_BASE_URL = (
+  process.env.NEXT_PUBLIC_API_URL || "http://localhost:5002"
+).replace(/\/+$/, "");
+
+const IS_LOCAL_API =
+  API_BASE_URL.includes("localhost") || API_BASE_URL.includes("127.0.0.1");
 
 export class ApiClientError extends Error {
   public readonly status: number;
@@ -68,7 +72,13 @@ export class ApiClientError extends Error {
 }
 
 async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const timeoutMs = path.startsWith("/api/v1/ai") ? 30_000 : 12_000;
+  const timeoutMs = path.startsWith("/api/v1/ai")
+    ? IS_LOCAL_API
+      ? 30_000
+      : 75_000
+    : IS_LOCAL_API
+      ? 12_000
+      : 55_000;
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
@@ -85,10 +95,13 @@ async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
     });
   } catch (err) {
     if (err instanceof DOMException && err.name === "AbortError") {
+      const hint = IS_LOCAL_API
+        ? `Ensure the Wellora API server is running at ${API_BASE_URL}.`
+        : `The API service at ${API_BASE_URL} may be suspended, crashing on startup, or set to the wrong URL.`;
       throw new ApiClientError(
         504,
         "REQUEST_TIMEOUT",
-        `Server took too long to respond (${Math.round(timeoutMs / 1000)}s). Ensure the Wellora API server is running at ${API_BASE_URL}.`
+        `Server took too long to respond (${Math.round(timeoutMs / 1000)}s). ${hint}`
       );
     }
     throw new ApiClientError(

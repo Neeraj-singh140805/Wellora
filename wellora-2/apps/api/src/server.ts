@@ -5,15 +5,21 @@ import { prisma } from "./lib/prisma.js";
 import { closeBackgroundQueues, initBackgroundQueues } from "./lib/queue.js";
 
 async function startServer() {
-  await prisma.$connect();
-  logger.info("PostgreSQL connection established");
-
   initBackgroundQueues();
 
   const app = createApp();
   const server = app.listen(env.PORT, () => {
     logger.info({ port: env.PORT }, "Wellora 2.0 API listening");
   });
+
+  prisma
+    .$connect()
+    .then(() => {
+      logger.info("PostgreSQL connection established");
+    })
+    .catch((err) => {
+      logger.error({ err }, "Initial PostgreSQL connection failed");
+    });
 
   const shutdown = async (signal: string) => {
     logger.info({ signal }, "Shutting down API server");
