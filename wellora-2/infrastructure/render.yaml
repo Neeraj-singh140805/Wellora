@@ -4,7 +4,7 @@ services:
     runtime: node
     plan: starter
     rootDir: wellora-2
-    buildCommand: npm ci && npm run build --workspace=@wellora/shared && npm --workspace=@wellora/api exec prisma generate && npm run build --workspace=@wellora/api
+    buildCommand: npm ci --include=dev && npm run build --workspace=@wellora/shared && npm --workspace=@wellora/api exec prisma generate && npm run build --workspace=@wellora/api
     startCommand: npm --workspace=@wellora/api exec prisma migrate deploy && node apps/api/dist/server.js
     healthCheckPath: /api/v1/health
     envVars:
