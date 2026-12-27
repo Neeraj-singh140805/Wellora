@@ -17,6 +17,7 @@ import { prisma } from "../../lib/prisma.js";
 import { authenticate } from "../../middleware/auth.js";
 import { validateBody } from "../../middleware/validate.js";
 import { serializeExercise } from "../exercises/exercises.routes.js";
+import { runBuiltinAiFallback } from "./aiFallback.js";
 
 export const aiRouter = Router();
 
@@ -208,30 +209,26 @@ async function callFastAi<T>(
   payload: unknown,
   schema: z.ZodSchema<T>
 ): Promise<T> {
-  let response: Response;
+  let raw: unknown = null;
   try {
-    response = await fetch(`${env.AI_SERVICE_URL}${path}`, {
+    const response = await fetch(`${env.AI_SERVICE_URL}${path}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(8000),
     });
+
+    if (response.ok) {
+      raw = await response.json();
+    }
   } catch {
-    throw new AppError(
-      503,
-      "AI_SERVICE_UNAVAILABLE",
-      "Wellora AI service is currently unreachable. Verify services/ai is running on port 8000."
-    );
+    raw = null;
   }
 
-  if (!response.ok) {
-    throw new AppError(
-      502,
-      "AI_SERVICE_ERROR",
-      `AI service returned status ${response.status}`
-    );
+  if (raw === null) {
+    raw = runBuiltinAiFallback(path, payload);
   }
 
-  const raw = await response.json();
   const parsed = schema.safeParse(raw);
   if (!parsed.success) {
     throw new AppError(
