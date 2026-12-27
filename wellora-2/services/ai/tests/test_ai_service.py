@@ -179,3 +179,35 @@ def test_adaptive_recommendations():
     body = res.json()
     assert len(body["recommendations"]) >= 2
     assert "2/3 workouts completed" in body["progressSummary"]
+
+
+def test_coach_general_fallback_gives_distinct_contextual_replies():
+    prompts = [
+        "i am 21 age can i improve my height",
+        "ok",
+        "how can i lose belly fat safely",
+        "how do i sleep better and recover from soreness",
+    ]
+    replies: list[str] = []
+    history = []
+    for prompt in prompts:
+        res = client.post(
+            "/api/ai/v1/coach",
+            json={
+                "message": prompt,
+                "history": history,
+                "context": SAMPLE_CONTEXT,
+                "exercises": SAMPLE_EXERCISES,
+            },
+        )
+        assert res.status_code == 200
+        reply = res.json()["reply"]
+        replies.append(reply)
+        history.append({"role": "USER", "content": prompt})
+        history.append({"role": "ASSISTANT", "content": reply})
+
+    assert len(set(replies)) == len(prompts)
+    assert "growth plates" in replies[0].lower()
+    assert "got it" in replies[1].lower()
+    assert "calorie deficit" in replies[2].lower()
+    assert "sleep" in replies[3].lower()
