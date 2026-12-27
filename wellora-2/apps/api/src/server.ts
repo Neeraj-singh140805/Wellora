@@ -8,8 +8,8 @@ async function startServer() {
   initBackgroundQueues();
 
   const app = createApp();
-  const server = app.listen(env.PORT, () => {
-    logger.info({ port: env.PORT }, "Wellora 2.0 API listening");
+  const server = app.listen(env.PORT, "0.0.0.0", () => {
+    logger.info({ port: env.PORT, host: "0.0.0.0" }, "Wellora 2.0 API listening");
   });
 
   prisma

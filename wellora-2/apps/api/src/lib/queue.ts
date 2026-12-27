@@ -34,6 +34,9 @@ export function initBackgroundQueues() {
     welloraQueue = new Queue<WelloraJobPayload>("wellora-jobs", {
       connection,
     });
+    welloraQueue.on("error", (err: Error) => {
+      logger.warn({ err: err.message }, "BullMQ queue warning (optional)");
+    });
 
     welloraWorker = new Worker<WelloraJobPayload>(
       "wellora-jobs",
@@ -51,6 +54,10 @@ export function initBackgroundQueues() {
       },
       { connection }
     );
+
+    welloraWorker.on("error", (err: Error) => {
+      logger.warn({ err: err.message }, "BullMQ worker warning (optional)");
+    });
 
     welloraWorker.on("failed", (job, err) => {
       logger.error({ jobId: job?.id, err }, "BullMQ job failed");
